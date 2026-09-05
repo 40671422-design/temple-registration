@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="九老爺代天宮線上祈福報名。良緣祈願、消災植福補財庫，一次填寫完成報名。">
+  <meta name="color-scheme" content="light">
+  <title>線上祈福報名｜九老爺代天宮</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./config.js" defer></script>
+  <script src="./schema.js" defer></script>
+  <script src="./script.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到報名內容</a>
+  <header class="site-header"><a class="brand" href="./"><span class="seal" aria-hidden="true">福</span><span>九老爺代天宮<small>線上祈福報名</small></span></a><span class="header-note">一份心意 · 一份祈願</span></header>
+  <main id="main" class="layout">
+    <aside class="side" aria-label="報名進度">
+      <p class="eyebrow">ONLINE REGISTRATION</p><h1>為自己，<br>許一份好願。</h1>
+      <p>良緣祈願・消災植福補財庫<br>共同資料只需填寫一次。</p>
+      <div class="progress-label"><span id="step-count">準備開始</span><strong id="progress-text">0%</strong></div>
+      <progress id="progress" max="100" value="0" aria-label="填答步驟進度">0%</progress>
+      <ol id="step-list" class="step-list"></ol>
+      <div class="side-summary"><span>本次結緣金</span><strong id="side-amount">NT$ 0</strong><small>每項每人 NT$300，可同時報名兩項。</small></div>
+    </aside>
+    <div class="content">
+      <div id="setup-notice" class="notice" role="status" hidden>目前尚未開放正式收件。您可先查看報名流程，送出功能將於設定完成後開放。</div>
+      <noscript><p class="notice">此報名表需要 JavaScript 才能切換步驟與送出。請開啟瀏覽器 JavaScript。</p></noscript>
+      <div class="card">
+        <div id="step-heading"><p id="section-kicker" class="eyebrow"></p><h2 id="section-title" tabindex="-1">報名須知</h2><p id="section-description" class="muted"></p></div>
+        <div id="error-summary" class="error-summary" tabindex="-1" role="alert" hidden></div>
+        <form id="registration-form" novalidate autocomplete="off">
+          <fieldset id="form-controls" class="form-controls"><legend class="sr-only">線上祈福報名</legend><div class="honeypot" aria-hidden="true"><label for="website">Website (leave empty)</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div><div id="step-body"></div>
+            <div class="actions"><button id="back" class="button secondary" type="button">上一步</button><button id="next" class="button primary" type="button">下一步 <span aria-hidden="true">→</span></button><button id="submit" class="button primary" type="submit" hidden>確認送出報名</button></div>
+          </fieldset>
+        </form>
+        <div id="submission-state" role="status" aria-live="polite"></div>
+        <div id="success" hidden></div>
+      </div>
+      <p id="privacy-footnote" class="footnote">為保護您的生辰與聯絡資料，本頁不會暫存答案。重新整理或關閉網頁會清除尚未送出的內容。</p>
+      <footer>九老爺代天宮 <span aria-hidden="true">／</span> <a id="facebook-link" href="https://www.facebook.com/JLYDTG1612" target="_blank" rel="noopener noreferrer">聯絡宮方 ↗</a></footer>
+    </div>
+  </main>
+</body>
+</html>
