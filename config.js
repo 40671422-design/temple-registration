@@ -1,7 +1,7 @@
 /* 此檔公開可見。只放可公開的收款資訊與 Web App URL，勿放任何密鑰。 */
 window.SiteConfig = Object.freeze({
   apiUrl: 'https://script.google.com/macros/s/AKfycbyAa7GBnds4n1-iKodHu1kYosK-xHZ70a6SjHnpl3IhPfUxUDmxWirAzBYaqb0Qegx4/exec', // https://script.google.com/macros/s/部署ID/exec
-  acceptingResponses: false, // 確認隱私說明、收款資訊及真實串接測試後改為 true
+  acceptingResponses: true, // 確認隱私說明、收款資訊及真實串接測試後改為 true
   bankName: '連線商業銀行（LINE Bank）',
   bankCode: '824',
   bankAccount: '111016102370',
