@@ -42,27 +42,7 @@
     if(f.options) return '<fieldset class="field" id="field-'+f.id+'" '+(!visible?'hidden':'')+'><legend>'+safe(f.label)+marker+'</legend><div class="options">'+Object.entries(f.options).map(([value,label],i)=>'<label class="choice"><input type="radio" id="'+f.id+(i?'-'+i:'')+'" name="'+f.id+'" value="'+safe(value)+'" '+(answers[f.id]===value?'checked ':'')+(required?'required ':'')+'aria-describedby="'+desc+'"><span>'+safe(label)+'</span></label>').join('')+'</div>'+hint+'<p class="field-error" id="error-'+f.id+'" hidden></p></fieldset>';
     const attrs='id="'+f.id+'" name="'+f.id+'" class="text-input" maxlength="'+f.max+'" aria-describedby="'+desc+'" '+(required?'required ':'');
     const input=f.id==='comment'?'<textarea '+attrs+' rows="4">'+safe(answers[f.id])+'</textarea>':'<input '+attrs+' type="'+(f.id==='phone'?'tel':'text')+'" '+(f.id==='transfer_last5'?'inputmode="numeric" pattern="[0-9]{5}" ':'')+'value="'+safe(answers[f.id])+'">';
-    return '<div class="field" id="field-'+f.id+'" '+(!visible?'hidden':'')+'><label for="'+f.id+'">'+safe(f.label)+marker+'</label>'+input+hint+'<p class="field-error" id="error-'+f.id+'" hidden></p>'+(f.id==='birth_details'?birthDateHelper():'')+'</div>';
-  }
-  function birthDateHelper() {
-    const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
-    const value=type=>parts.find(p=>p.type===type).value;
-    const today=value('year')+'-'+value('month')+'-'+value('day');
-    return '<p class="hint">生辰可以直接輸入中文；若選擇「國曆」，也可用下方日期工具填入。</p><div id="birth-date-helper" class="date-helper" '+(answers.birth_calendar==='solar'?'':'hidden')+'><h3>用國曆日期輔助填寫</h3><div class="date-helper-grid"><div><label for="birth-date-picker">出生日期（國曆）</label><input class="text-input" id="birth-date-picker" type="date" min="0001-01-01" max="'+today+'" aria-describedby="birth-helper-note birth-helper-error"></div><div><label for="birth-time-helper">出生時間／時辰</label><input class="text-input" id="birth-time-helper" type="text" maxlength="40" placeholder="例如：午時；不清楚填吉時" aria-describedby="birth-helper-note birth-helper-error"></div></div><p id="birth-helper-note" class="hint">先選日期、填時辰，再按下方按鈕。會取代上方生辰內容，仍可修改文字。</p><p id="birth-helper-error" class="field-error" role="alert" hidden></p><button class="button secondary" id="apply-birth-date" type="button">套用到生辰欄</button></div>';
-  }
-  function applyBirthDate() {
-    const date=$('birth-date-picker'),time=$('birth-time-helper'),error=$('birth-helper-error');
-    if(answers.birth_calendar!=='solar'||composing)return;
-    date.removeAttribute('aria-invalid');time.removeAttribute('aria-invalid');
-    if(!date.value||!date.validity.valid||!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) {
-      error.textContent='請選擇有效的國曆出生日期，不能晚於今天。';error.hidden=false;date.setAttribute('aria-invalid','true');date.focus();return;
-    }
-    if(!time.value.trim()) {
-      error.textContent='請填寫出生時間／時辰；不清楚可填「吉時」。';error.hidden=false;time.setAttribute('aria-invalid','true');time.focus();return;
-    }
-    const [year,month,day]=date.value.split('-').map(Number);
-    const input=$('birth_details');input.value='西元 '+year+' 年 '+month+' 月 '+day+' 日 '+time.value.trim();
-    recordInput({target:input});error.hidden=true;input.focus();
+    return '<div class="field" id="field-'+f.id+'" '+(!visible?'hidden':'')+'><label for="'+f.id+'">'+safe(f.label)+marker+'</label>'+input+hint+'<p class="field-error" id="error-'+f.id+'" hidden></p>'+(f.id==='birth_details'?'<p class="hint">生辰可以直接輸入中文。</p>':'')+'</div>';
   }
   function intro() {
     return '<ul class="intro-list"><li>良緣祈願與消災植福補財庫，每項每人結緣金 <strong>NT$300</strong>；兩項一同報名為 <strong>NT$600</strong>。</li><li>可以先報名再匯款。請先備妥預計使用或已使用的匯款帳號後五碼，方便後續查帳。</li><li>匯款後請依說明回報宮方，所有報名都需經人工核款。</li></ul><details class="privacy-details" open><summary>個人資料使用說明</summary><p>資料接收與使用者：九老爺代天宮。您填寫的姓名、生辰、地址、電話及匯款核對資訊，將用於本次祈福、疏文、寄送、聯絡及核款，透過 Google Apps Script 寫入宮方管理的私人 Google Sheets。</p><p>保存與刪除：'+safe(config.retentionNotice || '宮方尚未公告保存期限；公告完成前不開放正式收件。')+'</p><p>資料查詢、更正、刪除或其他聯絡：'+safe(config.contactText || '待宮方補充公開聯絡方式。')+'</p><p>必填資料未提供時無法完成此線上報名。備註可不填。本網站程式不主動收集 IP、裝置指紋或瀏覽器識別資訊；網站及 Google 服務供應商仍依其服務政策處理必要的連線資料。</p></details><label class="choice"><input type="checkbox" id="consent" name="consent" '+(answers.consent?'checked ':'')+'required aria-describedby="error-consent"><span>我已閱讀並同意以上資料使用說明，願意提供資料辦理本次報名。<span class="required">必填</span></span></label><p id="error-consent" class="field-error" hidden></p>';
@@ -109,11 +89,6 @@
     if(focus) $('section-title').focus();
   }
   function updateConditional() {
-    const helper=$('birth-date-helper');
-    if(helper) {
-      helper.hidden=answers.birth_calendar!=='solar';
-      helper.querySelectorAll('input,button').forEach(el=>el.disabled=helper.hidden);
-    }
     Q.fields.filter(f=>f.step===current&&f.when).forEach(f=>{
       const wrapper=$('field-'+f.id); if(!wrapper)return;
       const applicable=Q.applicable(f,answers); wrapper.hidden=!applicable;
@@ -157,7 +132,7 @@
     if(e.isComposing || e.keyCode===229)compositionEndedAt=performance.now();
   });
   $('step-body').addEventListener('click',e=>{
-    if(e.target.closest('#apply-birth-date')){applyBirthDate();return;}
+
     const button=e.target.closest('[data-edit]'); if(!button||busy||pendingPayload)return;
     current=button.dataset.edit;render();
   });
