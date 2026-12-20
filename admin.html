@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>報名時間管理｜九老爺代天宮</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#173e41;background:#f3f6f5;font:16px/1.55 system-ui,sans-serif}
+header{background:white;border-bottom:1px solid #dce5e1}main,header div{max-width:980px;margin:auto;padding:20px}
+header div,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+b i{font: bold 23px serif;background:#a1412d;color:white;border-radius:9px;padding:6px 9px;margin-right:10px}
+h1{font-size:28px;margin:12px 0 0}h2{font-size:20px;margin:0}p,small,time{color:#506968;font-size:15px}p{margin:6px 0 20px}
+section,article{border:1px solid #d5e2df;background:white;border-radius:18px;padding:20px;min-width:0}
+.grid{display:grid;gap:16px;margin:16px 0}label{display:block;font-weight:600}
+input,button{font:inherit;min-height:46px;border-radius:9px;border:1px solid #b6ccc7;padding:9px;background:white;color:inherit}
+input:not([type=checkbox]){display:block;width:100%;min-width:0;margin:5px 0 13px}
+input[type=checkbox]{min-height:0;width:21px;height:21px;accent-color:#087366;vertical-align:middle}
+button{cursor:pointer;font-weight:600;padding-inline:16px}button[type=submit]{background:#08665d;color:white;border:none}
+button:hover{filter:brightness(.94)}:focus-visible{outline:3px solid #c27828;outline-offset:3px}
+article .row{margin-bottom:15px}article label:has(input[type=checkbox]){padding:10px 0;cursor:pointer}
+span{border-radius:20px;font-size:14px;padding:4px 12px;background:#f9ebd4;color:#875016}
+.open{background:#def3e9;color:#096347}.off{background:#f9e9e6;color:#923829}
+section{margin-top:24px;background:#e6f0ed}section label{background:white;padding:15px;border-radius:12px;border:1px solid #c6dad5;cursor:pointer}
+section label:has(:disabled){background:#f5f8f7;color:#657674;cursor:default}small{display:block;font-weight:400;margin-top:6px}
+[role=alert]{color:#a32b21}#result{margin:10px 0;color:#08665d}output{font-weight:bold}
+@media(min-width:740px){.grid{grid-template-columns:1fr 1fr}main{padding-top:30px}}
+</style>
+<header><div><b><i>福</i>九老爺代天宮</b><span>宮方管理</span></div></header>
+<main>
+<div id="login"><h1>報名時間管理</h1><p>請使用宮方管理員信箱驗證。登入有效一小時。</p>
+<label>電子信箱<input id="email" type="email" autocomplete="email"></label>
+<button id="request">寄送驗證碼</button>
+<p>請使用最新的驗證碼，兩分鐘內請勿重寄。</p>
+<label>信中 8 碼驗證碼<input autocomplete="one-time-code" maxlength="8" id="pin"></label>
+<button id="enter">登入管理</button></div>
+<p role="status" id="message"></p>
+<div id="panel" hidden><button id="exit">登出</button><div class="row"><h1>報名時間設定</h1><time></time></div>
+<p>兩項活動可分開設定。開放時間留空就立即開放，截止時間留空就不限期。到達截止時間即停止報名。</p>
+<form><div class="grid" id="cards"></div>
+<div class="row"><button type="button" id="reset">還原已儲存設定</button><button type="submit">儲存並套用至正式網站</button></div>
+<p role="status" id="result">儲存後即影響正式報名。</p></form>
+<section><h2>信眾看到的報名選項</h2><p>調整上方設定後，這裡會立即預覽。可試勾活動查看金額。</p>
+<label>模擬報名時間（台灣時間）<input type="datetime-local" id="when"></label>
+<button id="now">回到現在</button>
+<div class="grid" id="choices"></div>
+<div class="row"><b>本次結緣金</b><output></output></div></section></div></main>
+<script src="./config.js"></script><script>
+const $=id=>document.getElementById(id), key='temple-trial-schedule-v1';
+const names=['消災植福補財庫','良緣祈願'];
+const taipei=()=>new Date(Date.now()+28800000).toISOString().slice(0,16);
+let saved,rev,token,email;
+
+names.forEach((name,i)=>{
+  $('cards').insertAdjacentHTML('beforeend','<article><div class="row"><h2>'+name+'</h2><span id="state'+i+'"></span></div><label>開放時間<input type="datetime-local" id="start'+i+'" aria-label="'+name+'開放時間"></label><label>截止時間<input type="datetime-local" id="end'+i+'" aria-label="'+name+'截止時間"></label><label><input id="pause'+i+'" type="checkbox" aria-label="暫停'+name+'"> 暫停報名</label><div role="alert" id="error'+i+'"></div></article>');
+  $('choices').insertAdjacentHTML('beforeend','<label><input type="checkbox" id="pick'+i+'"> '+name+' · $300<small id="note'+i+'"></small></label>');
+  for(const field of ['start','end'])$(field+i).value=saved?.[i]?.[field]||'';
+  $('pause'+i).checked=saved?.[i]?.pause===true;
+});
+function read(){return names.map((_,i)=>({start:$('start'+i).value,end:$('end'+i).value,pause:$('pause'+i).checked}))}
+const fmt=s=>s.replace('T',' ');
+function render(){
+  const now=taipei(),at=$('when').value||now;
+  document.querySelector('time').textContent='台灣時間 '+fmt(now);
+  let total=0,valid=true;
+  read().forEach(({start,end,pause},i)=>{
+    const bad=start&&end&&start>=end;
+    if(bad)valid=false;
+    $('error'+i).textContent=bad?'截止時間必須晚於開放時間。':'';
+    const state=bad?'時間有誤':pause?'暫停報名':start&&at<start?'尚未開放':end&&at>=end?'已截止':'開放報名';
+    const open=state==='開放報名',pick=$('pick'+i);
+    $('state'+i).textContent=state;
+    $('state'+i).className=open?'open':state==='尚未開放'?'':'off';
+    $('note'+i).textContent=state+(state==='尚未開放'?' · '+fmt(start)+' 開放':open&&end?' · '+fmt(end)+' 截止':'');
+    pick.disabled=!open;if(!open)pick.checked=false;if(pick.checked)total+=300;
+  });
+  document.querySelector('output').textContent='NT$'+total;
+  return valid;
+}
+const form=document.querySelector('form');
+form.oninput=()=>{$('result').textContent='尚未儲存，預覽已更新。';render()};
+function apply(data){
+  saved=data.items;rev=data.rev;
+  saved.forEach((x,i)=>{
+    $('start'+i).value=x.start;$('end'+i).value=x.end;$('pause'+i).checked=x.pause;
+  });
+  $('when').value='';render();
+  $('message').textContent=data.enabled?'':'全站收件目前已暫停。';
+}
+function leave(){
+  token='';$('login').hidden=false;$('panel').hidden=true;$('pin').value='';
+}
+async function run(action){
+  if(document.body.inert)return;
+  if(action==='request'||action==='login')email=$('email').value.trim();
+  if(!email||!$('email').reportValidity())return;
+  const body=JSON.stringify({admin:'schedule',action,email,token,pin:$('pin').value.trim().toUpperCase(),rev,items:read()});
+  document.body.inert=true;
+  const msg=$(token?'result':'message');msg.textContent='處理中…';
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+  try{
+    const r=await fetch(SiteConfig.apiUrl,{method:'POST',credentials:'omit',body,signal:controller.signal});
+    const d=await r.json();
+    if(d.sent){msg.textContent='請查看管理員信箱及垃圾郵件，驗證碼 10 分鐘內有效。';return}
+    if(d.code==='AUTH'){leave();$('message').textContent='驗證碼錯誤或登入已過期，請重新驗證。';return}
+    if(d.token){
+      token=d.token;$('login').hidden=true;$('panel').hidden=false;$('pin').value='';apply(d.data);
+      $('result').textContent='已讀取正式設定。儲存後立即生效。';return;
+    }
+    if(action==='logout'&&d.ok){leave();$('message').textContent='已登出';return}
+    if(d.code==='STALE'){apply(d.data);msg.textContent='另一位管理員已更新。已重新載入最新設定，請重新修改。';return}
+    if(!d.ok)throw Error();
+    apply(d.data);msg.textContent='已儲存，正式網站已套用。';
+  }catch{msg.textContent='無法確認結果，請檢查網路並重新登入核對。'}
+  finally{clearTimeout(timer);document.body.inert=false}
+}
+$('request').onclick=()=>run('request');
+$('enter').onclick=()=>run('login');
+$('exit').onclick=()=>run('logout');
+form.onsubmit=e=>{
+  e.preventDefault();
+  if(!render()){$('result').textContent='請先修正時間。';return}
+  if(confirm('確定將兩項活動的設定套用至正式報名網站？'))run('save');
+};
+$('reset').onclick=()=>{apply({items:saved,rev,enabled:true});$('result').textContent='已還原上次讀取的設定。'};
+$('when').oninput=$('choices').onchange=render;
+$('now').onclick=()=>{$('when').value='';render()};
+render();setInterval(render,10000);
+</script></html>

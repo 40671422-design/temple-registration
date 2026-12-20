@@ -90,6 +90,38 @@
   function intro() {
     return '<ul class="intro-list"><li>良緣祈願與消災植福補財庫，每項每人結緣金 <strong>NT$300</strong>；兩項一同報名為 <strong>NT$600</strong>。</li><li>可以先報名再匯款。請先備妥預計使用或已使用的匯款帳號後五碼，方便後續查帳。</li><li>匯款後請依說明回報宮方，所有報名都需經人工核款。</li></ul><details class="privacy-details" open><summary>個人資料使用說明</summary><p>資料接收與使用者：九老爺代天宮。您填寫的姓名、生辰、地址、電話及匯款核對資訊，將用於本次祈福、疏文、寄送、聯絡及核款，透過 Google Apps Script 寫入宮方管理的私人 Google Sheets。</p><p>保存與刪除：'+safe(config.retentionNotice || '宮方尚未公告保存期限；公告完成前不開放正式收件。')+'</p><p>資料查詢、更正、刪除或其他聯絡：'+safe(config.contactText || '待宮方補充公開聯絡方式。')+'</p><p>必填資料未提供時無法完成此線上報名。備註可不填。本網站程式不主動收集 IP、裝置指紋或瀏覽器識別資訊；網站及 Google 服務供應商仍依其服務政策處理必要的連線資料。</p></details><label class="choice"><input type="checkbox" id="consent" name="consent" '+(answers.consent?'checked ':'')+'required aria-describedby="error-consent"><span>我已閱讀並同意以上資料使用說明，願意提供資料辦理本次報名。<span class="required">必填</span></span></label><p id="error-consent" class="field-error" hidden></p>';
   }
+  let schedule, loadedAt, fetching=false;
+  const serviceKeys=['service_wealth','service_relationship'];
+  function updateWindows(){
+    if(current!=='services')return;
+    const at=schedule?new Date(schedule.now+performance.now()-loadedAt+28800000).toISOString().slice(0,16):'';
+    let any=false;
+    serviceKeys.forEach((key,i)=>{
+      const box=$(key),w=schedule?.items[i];
+      const status=!w?(fetching?'讀取報名時間中…':'無法讀取，請重試'):!schedule.enabled||w.pause?'暫停報名':w.start&&at<w.start?w.start.replace('T',' ')+' 開放':w.end&&at>=w.end?'已截止':'';
+      box.disabled=!!status;
+      if(!status)any=true;
+      box.closest('label').querySelector('small').textContent=status||('開放報名'+(w.end?' · '+w.end.replace('T',' ')+' 截止':''));
+      if(status&&w&&answers[key]){box.checked=false;answers[key]=false;$('schedule-note').textContent='報名時間已變更，請重新確認項目和金額。';}
+    });
+    $('service-total').textContent=money(Q.amount(answers));
+    $('next').disabled=!any;
+    $('load-times').disabled=fetching;
+  }
+  async function loadWindows(){
+    if(fetching)return;
+    fetching=true;updateWindows();
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),18000);
+    try{
+      const r=await fetch(config.apiUrl+'?schedule='+Date.now(),{credentials:'omit',signal:ctrl.signal});
+      const w=(await r.json()).schedule;
+      if(!w||!Number.isFinite(w.now)||w.items.length!==2)throw Error();
+      schedule=w;loadedAt=performance.now();
+    }catch{schedule=null}
+    finally{clearTimeout(timer);fetching=false;updateWindows()}
+  }
+  setInterval(()=>{if(current==='services'&&!document.hidden)updateWindows()},1000);
+  setInterval(()=>{if(current==='services'&&!document.hidden)loadWindows()},60000);
   function services() {
     return '<div class="options">'+[
       ['service_relationship','良緣祈願','求姻緣、求事業桃花、好人緣'],
@@ -144,6 +176,11 @@
     }
     $('back').hidden=current==='intro'; $('next').hidden=current==='review'; $('submit').hidden=current!=='review';
     $('next').textContent=current==='intro'?'開始填寫 →':'下一步 →';
+    $('next').disabled=false;
+    if(current==='services'){
+      $('step-body').insertAdjacentHTML('beforeend','<p id="schedule-note" role="status">時間均以台灣時間為準，以送出時的開放狀態為準。</p><button class="edit" id="load-times" type="button">重新讀取報名時間</button>');
+      $('load-times').onclick=loadWindows;updateWindows();loadWindows();
+    }
     $('error-summary').hidden=true; $('submission-state').replaceChildren();
     updateConditional(); updateProgress();
     if(focus) $('section-title').focus();
@@ -251,6 +288,10 @@
       if(!res.ok)throw new Error('transport');
       const data=await res.json();
       if(data && data.success===true && data.response_id===pendingPayload.response_id && data.expected_amount===Q.amount(pendingPayload) && data.payment_status==='pending') {finish(data);return;}
+      if(data?.code==='WINDOW_CLOSED'){
+        busy=false;releasePending();schedule=null;current='services';render();
+        $('schedule-note').textContent='所選項目已截止或暫停，這次未送出。請重新確認項目。';return;
+      }
       const known=['VALIDATION','CLOSED','BUSY','RATE_LIMIT','SCHEMA_MISMATCH','ID_CONFLICT','SERVER_CONFIG','PAYLOAD_TOO_LARGE'];
       if(data && data.success===false && known.includes(data.code)) {
         const code=data.code;
