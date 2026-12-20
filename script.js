@@ -2,6 +2,7 @@
   'use strict';
   const Q = Questionnaire;
   Q.fields.find(f=>f.id==='fb_nickname').required=false;
+  Q.fields.find(f=>f.id==='birth_details').label='出生日期與時辰';
   const config = window.SiteConfig;
   const $ = id => document.getElementById(id);
   const steps = [
@@ -14,7 +15,7 @@
     {id:'review',title:'確認您的報名',description:'請核對以下資料。送出後若需更正，請提供報名編號聯絡宮方。'}
   ];
   const hints = {
-    birth_details:'例如「民國八十年五月十二日午時」。可直接打中文，或先填日期，再從下方加入時辰。農曆閏月請註明。',
+    birth_details:'直接打數字，月和日各兩碼。民國 80 年 5 月 12 日打 800512，西元則打 19910512。也可輸入中文，農曆閏月請註明。',
     residential_address:'祈福疏文使用的住址。',
     phone:'可填手機或市話。國際電話可加國碼，分機可用 #。',
     fb_nickname:'可以留白，送出時會記為「無」。',
@@ -45,9 +46,20 @@
     const input=f.id==='comment'?'<textarea '+attrs+' rows="4">'+safe(answers[f.id])+'</textarea>':'<input '+attrs+' type="'+(f.id==='phone'?'tel':'text')+'" '+(f.id==='transfer_last5'?'inputmode="numeric" pattern="[0-9]{5}" ':'')+'value="'+safe(answers[f.id])+'">';
     return '<div class="field" id="field-'+f.id+'" '+(!visible?'hidden':'')+'><label for="'+f.id+'">'+safe(f.label)+marker+'</label>'+input+hint+'<p class="field-error" id="error-'+f.id+'" hidden></p>'+(f.id==='birth_details'?hourPicker():'')+'</div>';
   }
+  function birthText(value,calendar){
+    const raw=value.trim().replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248))
+      .replace(/^(民國|西元)(\d+)年(\d+)月(\d+)日(?=\s*(?:[子丑寅卯辰巳午未申酉戌亥吉]時)?$)/,(_,era,y,m,d)=> (era==='西元'?y.padStart(4,'0'):y)+'/'+m+'/'+d);
+    const m=raw.match(/^([\d\s./-]+?)\s*([子丑寅卯辰巳午未申酉戌亥吉]時)?$/);
+    if(!m)return raw;
+    const d=m[1].match(/^(\d{2,4})(\d{2})(\d{2})$/)||m[1].match(/^(\d{1,4})[\s./-]+(\d{1,2})[\s./-]+(\d{1,2})$/);
+    if(!d)return null;
+    const roc=d[1].length<4, year=+d[1]+(roc?1911:0), month=+d[2], day=+d[3];
+    if(!+d[1]||year>new Date().getFullYear()||month<1||month>12||day<1||day>(calendar==='solar'?new Date(year,month,0).getDate():calendar==='lunar'?30:31))return null;
+    return (roc?'民國':'西元')+Number(d[1])+'年'+month+'月'+day+'日'+(m[2]?' '+m[2]:'');
+  }
   function hourPicker(){
     const hh=n=>String(n%24).padStart(2,'0');
-    return '<select class="text-input" id="hour-picker" aria-label="加入出生時辰"><option value="">選擇時辰加入上方生辰（選用）</option><option value="吉時">不知道時辰，填入吉時</option>'+
+    return '<p class="hint" id="birth-preview" role="status"></p><select class="text-input" id="hour-picker" aria-label="加入出生時辰"><option value="">選擇出生時辰（選用）</option><option value="吉時">不知道時辰，填入吉時</option>'+
       [...'子丑寅卯辰巳午未申酉戌亥'].map((v,i)=>`<option value="${v}時">${v}時（${hh(i*2+23)}:00–${hh(i*2)}:59）</option>`).join('')+'</select><p class="hint" role="status" id="hour-status"></p>';
   }
   $('step-body').addEventListener('change',e=>{
@@ -55,11 +67,15 @@
     const input=$('birth_details'), hour=e.target.value;
     e.target.value='';
     const date=input.value.trim().replace(/[子丑寅卯辰巳午未申酉戌亥吉]時$/,'').trim();
+    if(birthText(date,answers.birth_calendar)===null){
+      $('hour-status').textContent='請先填完整日期，例如 800512 或 19910512。';
+      input.focus();return;
+    }
     if(!date||date.length+1+hour.length>input.maxLength){
       $('hour-status').textContent=date?'請先縮短生辰文字。':'請先輸入出生年月日，再選時辰。';
       input.focus();return;
     }
-    input.value=date+' '+hour;
+    input.value=birthText(date,answers.birth_calendar)+' '+hour;
     recordInput({target:input});
     $('hour-status').textContent='已填入「'+hour+'」，可直接修改上方文字。';
   });
@@ -121,6 +137,19 @@
     $('section-title').textContent=step.title; $('section-description').textContent=step.description;
     $('step-body').innerHTML=current==='intro'?intro():current==='services'?services():current==='review'?review():(current==='payment'?bankInfo():'')+Q.fields.filter(f=>f.step===current).map(inputMarkup).join('');
     if(current==='payment')addCopy(document.querySelector('#step-body .bank-info'));
+    if(current==='person'){
+      const input=$('birth_details');
+      input.placeholder='例如 800512 或 19910512';
+      input.inputMode='numeric';
+      const toggle=document.createElement('button');
+      toggle.type='button';toggle.className='edit';toggle.textContent='改用中文鍵盤';
+      toggle.onclick=()=>{
+        input.inputMode=input.inputMode==='numeric'?'text':'numeric';
+        toggle.textContent=input.inputMode==='numeric'?'改用中文鍵盤':'改用數字鍵盤';
+        input.focus();
+      };
+      input.after(toggle);
+    }
     $('back').hidden=current==='intro'; $('next').hidden=current==='review'; $('submit').hidden=current!=='review';
     $('next').textContent=current==='intro'?'開始填寫 →':'下一步 →';
     $('error-summary').hidden=true; $('submission-state').replaceChildren();
@@ -152,6 +181,11 @@
     if(busy || pendingPayload)return;
     const el=e.target, field=Q.fields.find(f=>f.id===el.name); if(!field)return;
     answers[field.id]=field.type==='boolean'?el.checked:el.value;
+    if(field.id==='birth_details'||field.id==='birth_calendar'){
+      const preview=birthText(answers.birth_details,answers.birth_calendar);
+      $('birth-preview').textContent=preview&&preview!==answers.birth_details?'日期確認：'+preview:'';
+      $('hour-status').textContent='';
+    }
     // Do not trim the active input on every keystroke; preserve typing and caret position.
     Q.fields.forEach(f=>{if(!Q.applicable(f,answers))answers[f.id]='';});
     dirty=true; updateConditional();updateProgress();clearErrors();
@@ -182,6 +216,11 @@
   });
   $('next').addEventListener('click',()=>{
     if(composing)return;
+    if(current==='person'){
+      const value=birthText(answers.birth_details,answers.birth_calendar);
+      if(value===null){showErrors([{id:'birth_details',step:'person',message:'請確認出生日期，月和日各填兩碼，例如 800512 或 19910512。'}]);return;}
+      answers.birth_details=$('birth_details').value=value;
+    }
     answers=Q.clean(answers);const errors=Q.errors(answers,current);if(errors.length){showErrors(errors);return;}
     if(!responseId) responseId=newId();
     const list=activeSteps();current=list[list.findIndex(s=>s.id===current)+1].id;render();
