@@ -1,6 +1,7 @@
 (function () {
   'use strict';
   const Q = Questionnaire;
+  Q.fields.find(f=>f.id==='fb_nickname').required=false;
   const config = window.SiteConfig;
   const $ = id => document.getElementById(id);
   const steps = [
@@ -13,10 +14,10 @@
     {id:'review',title:'確認您的報名',description:'請核對以下資料。送出後若需更正，請提供報名編號聯絡宮方。'}
   ];
   const hints = {
-    birth_details:'請註明民國或西元，例如：民國 80 年 5 月 12 日午時。農曆閏月請註明；不知道時辰可填「吉時」。不自動換算曆別。',
+    birth_details:'例如「民國八十年五月十二日午時」。可直接打中文，或先填日期，再從下方加入時辰。農曆閏月請註明。',
     residential_address:'祈福疏文使用的住址。',
     phone:'可填手機或市話。國際電話可加國碼，分機可用 #。',
-    fb_nickname:'沒有使用 Facebook，請填「無」。',
+    fb_nickname:'可以留白，送出時會記為「無」。',
     transfer_last5:'必須為 5 位數字，開頭為 0 也請保留。尚未匯款可填預計使用帳號的後五碼；若付款時換用其他帳號，請聯絡宮方更正。',
     comment:'非必填，最多 1,000 字。請勿填寫密碼、完整金融帳號或不必要的個資。'
   };
@@ -42,7 +43,43 @@
     if(f.options) return '<fieldset class="field" id="field-'+f.id+'" '+(!visible?'hidden':'')+'><legend>'+safe(f.label)+marker+'</legend><div class="options">'+Object.entries(f.options).map(([value,label],i)=>'<label class="choice"><input type="radio" id="'+f.id+(i?'-'+i:'')+'" name="'+f.id+'" value="'+safe(value)+'" '+(answers[f.id]===value?'checked ':'')+(required?'required ':'')+'aria-describedby="'+desc+'"><span>'+safe(label)+'</span></label>').join('')+'</div>'+hint+'<p class="field-error" id="error-'+f.id+'" hidden></p></fieldset>';
     const attrs='id="'+f.id+'" name="'+f.id+'" class="text-input" maxlength="'+f.max+'" aria-describedby="'+desc+'" '+(required?'required ':'');
     const input=f.id==='comment'?'<textarea '+attrs+' rows="4">'+safe(answers[f.id])+'</textarea>':'<input '+attrs+' type="'+(f.id==='phone'?'tel':'text')+'" '+(f.id==='transfer_last5'?'inputmode="numeric" pattern="[0-9]{5}" ':'')+'value="'+safe(answers[f.id])+'">';
-    return '<div class="field" id="field-'+f.id+'" '+(!visible?'hidden':'')+'><label for="'+f.id+'">'+safe(f.label)+marker+'</label>'+input+hint+'<p class="field-error" id="error-'+f.id+'" hidden></p>'+(f.id==='birth_details'?'<p class="hint">生辰可以直接輸入中文。</p>':'')+'</div>';
+    return '<div class="field" id="field-'+f.id+'" '+(!visible?'hidden':'')+'><label for="'+f.id+'">'+safe(f.label)+marker+'</label>'+input+hint+'<p class="field-error" id="error-'+f.id+'" hidden></p>'+(f.id==='birth_details'?hourPicker():'')+'</div>';
+  }
+  function hourPicker(){
+    const hh=n=>String(n%24).padStart(2,'0');
+    return '<select class="text-input" id="hour-picker" aria-label="加入出生時辰"><option value="">選擇時辰加入上方生辰（選用）</option><option value="吉時">不知道時辰，填入吉時</option>'+
+      [...'子丑寅卯辰巳午未申酉戌亥'].map((v,i)=>`<option value="${v}時">${v}時（${hh(i*2+23)}:00–${hh(i*2)}:59）</option>`).join('')+'</select><p class="hint" role="status" id="hour-status"></p>';
+  }
+  $('step-body').addEventListener('change',e=>{
+    if(e.target.id!=='hour-picker'||!e.target.value)return;
+    const input=$('birth_details'), hour=e.target.value;
+    e.target.value='';
+    const date=input.value.trim().replace(/[子丑寅卯辰巳午未申酉戌亥吉]時$/,'').trim();
+    if(!date||date.length+1+hour.length>input.maxLength){
+      $('hour-status').textContent=date?'請先縮短生辰文字。':'請先輸入出生年月日，再選時辰。';
+      input.focus();return;
+    }
+    input.value=date+' '+hour;
+    recordInput({target:input});
+    $('hour-status').textContent='已填入「'+hour+'」，可直接修改上方文字。';
+  });
+  function addCopy(container){
+    const button=document.createElement('button'), status=document.createElement('span');
+    button.type='button';button.className='button secondary';button.textContent='複製收款帳號';
+    status.setAttribute('role','status');
+    button.addEventListener('click',async()=>{
+      try{
+        await navigator.clipboard.writeText(config.bankAccount);
+        status.textContent=' 已複製帳號';
+      }catch{
+        const input=document.createElement('input');
+        input.readOnly=true;input.value=config.bankAccount;input.className='text-input';
+        input.setAttribute('aria-label','手動複製收款帳號');
+        status.textContent=' 請長按或按 Ctrl+C 複製';
+        status.append(input);input.focus();input.select();
+      }
+    });
+    container.after(button,status);
   }
   function intro() {
     return '<ul class="intro-list"><li>良緣祈願與消災植福補財庫，每項每人結緣金 <strong>NT$300</strong>；兩項一同報名為 <strong>NT$600</strong>。</li><li>可以先報名再匯款。請先備妥預計使用或已使用的匯款帳號後五碼，方便後續查帳。</li><li>匯款後請依說明回報宮方，所有報名都需經人工核款。</li></ul><details class="privacy-details" open><summary>個人資料使用說明</summary><p>資料接收與使用者：九老爺代天宮。您填寫的姓名、生辰、地址、電話及匯款核對資訊，將用於本次祈福、疏文、寄送、聯絡及核款，透過 Google Apps Script 寫入宮方管理的私人 Google Sheets。</p><p>保存與刪除：'+safe(config.retentionNotice || '宮方尚未公告保存期限；公告完成前不開放正式收件。')+'</p><p>資料查詢、更正、刪除或其他聯絡：'+safe(config.contactText || '待宮方補充公開聯絡方式。')+'</p><p>必填資料未提供時無法完成此線上報名。備註可不填。本網站程式不主動收集 IP、裝置指紋或瀏覽器識別資訊；網站及 Google 服務供應商仍依其服務政策處理必要的連線資料。</p></details><label class="choice"><input type="checkbox" id="consent" name="consent" '+(answers.consent?'checked ':'')+'required aria-describedby="error-consent"><span>我已閱讀並同意以上資料使用說明，願意提供資料辦理本次報名。<span class="required">必填</span></span></label><p id="error-consent" class="field-error" hidden></p>';
@@ -57,6 +94,7 @@
     return '<div class="info-box"><h3>銀行匯款</h3><dl class="bank-info"><dt>銀行</dt><dd>'+safe(config.bankName||'待公告')+'</dd><dt>銀行代碼</dt><dd>'+safe(config.bankCode||'待公告')+'</dd><dt>收款帳號</dt><dd>'+safe(config.bankAccount||'待公告')+'</dd>'+(config.accountName?'<dt>戶名</dt><dd>'+safe(config.accountName)+'</dd>':'')+'<dt>本次結緣金</dt><dd><strong>'+money(Q.amount(answers))+'</strong></dd></dl><p>完成匯款後，請將繳費證明私訊<a href="'+safe(config.facebookUrl)+'" target="_blank" rel="noopener noreferrer">宮方 FB 粉絲團</a>。沒有 FB 者請使用宮方聯絡方式：'+safe(config.contactText||'待公告')+'。</p><p><strong>報名送出不代表款項已入帳。</strong>請勿提供完整金融帳號或網銀密碼。</p></div>';
   }
   function display(f) {
+    if(f.id==='fb_nickname'&&!answers.fb_nickname)return '無';
     const v=answers[f.id];
     if(f.id==='mailing_address' && answers.mailing_same_as_home==='yes') return answers.residential_address;
     if(f.type==='boolean') return v?'是':'否';
@@ -82,6 +120,7 @@
     $('section-kicker').textContent=current==='review'?'REVIEW YOUR REGISTRATION':'九老爺代天宮 · 線上報名';
     $('section-title').textContent=step.title; $('section-description').textContent=step.description;
     $('step-body').innerHTML=current==='intro'?intro():current==='services'?services():current==='review'?review():(current==='payment'?bankInfo():'')+Q.fields.filter(f=>f.step===current).map(inputMarkup).join('');
+    if(current==='payment')addCopy(document.querySelector('#step-body .bank-info'));
     $('back').hidden=current==='intro'; $('next').hidden=current==='review'; $('submit').hidden=current!=='review';
     $('next').textContent=current==='intro'?'開始填寫 →':'下一步 →';
     $('error-summary').hidden=true; $('submission-state').replaceChildren();
@@ -157,6 +196,12 @@
     $('step-count').textContent='報名資料已收到';$('progress-text').textContent='100%';$('progress').value=100;
     $('step-list').innerHTML='<li><span class="number">✓</span>已送出，待宮方核款</li>';
     $('success').hidden=false;$('success').innerHTML='<div class="success-icon" aria-hidden="true">✓</div><p class="eyebrow">REGISTRATION RECEIVED</p><h2 id="success-title" tabindex="-1">已收到您的報名</h2><p>感謝您的參與。您的資料已成功送達宮方，款項將由宮方人工核對。</p><div class="info-box"><h3>請保留報名編號</h3><p class="receipt-id">'+safe(receipt.response_id)+'</p><p>結緣金：<strong>'+money(receipt.expected_amount)+'</strong><br>核款狀態：待核款</p></div><p>尚未匯款者，請匯至 '+safe(config.bankName)+'（'+safe(config.bankCode)+'），帳號 '+safe(config.bankAccount)+(config.accountName?'，戶名 '+safe(config.accountName):'')+'。</p><p>已匯款者請回報繳費證明及報名編號。若填寫的帳號後五碼與實際付款帳號不同，請一併告知。</p><a class="button secondary" href="'+safe(config.facebookUrl)+'" target="_blank" rel="noopener noreferrer">前往宮方 FB 粉絲團 ↗</a><p class="hint">沒有 FB：'+safe(config.contactText)+'</p><button id="start-new" class="edit" type="button">為另一位祈福人報名</button>';
+    if(receipt.payment_due_at){
+      const notice=document.createElement('p');
+      notice.textContent=receipt.event_name+'｜請於台灣時間 '+receipt.payment_due_at.slice(0,19).replace('T',' ')+' 前完成繳費。';
+      $('success').querySelector('.info-box').appendChild(notice);
+    }
+    addCopy($('success').querySelector('.info-box + p'));
     $('success-title').focus();
     $('start-new').addEventListener('click',()=>{responseId='';finished=false;current='intro';$('success').hidden=true;$('registration-form').hidden=false;$('step-heading').hidden=false;$('privacy-footnote').hidden=false;render();});
   }
@@ -200,7 +245,7 @@
     if(current!=='review') {$('next').click();return;}
     answers=Q.clean(answers);const errors=Q.errors(answers);if(errors.length){showErrors(errors);return;}
     if(!configured()) {$('submission-state').textContent='尚未開放正式收件，您的資料尚未送出。';return;}
-    responseId=responseId||newId();pendingPayload=Object.freeze({...answers,response_id:responseId,schema_version:Q.VERSION,consent_version:Q.CONSENT_VERSION,website:$('website').value});send();
+    responseId=responseId||newId();pendingPayload=Object.freeze({...answers,fb_nickname:answers.fb_nickname||'無',response_id:responseId,schema_version:Q.VERSION,consent_version:Q.CONSENT_VERSION,website:$('website').value});send();
   });
   window.addEventListener('beforeunload',e=>{if(dirty&&!finished){e.preventDefault();e.returnValue='';}});
   $('setup-notice').hidden=!!configured();
